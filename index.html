@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#b5102a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mapas">
+<title>Mapas de restaurantes · Pablo Briones</title>
+<meta name="description" content="Las listas de restaurantes de Pablo Briones en un mapa con filtros por valoración, precio y tipo de comida.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="vendor/MarkerCluster.css">
+<link rel="stylesheet" href="vendor/MarkerCluster.Default.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121416);--ink:light-dark(#17171a,#eeeef0);--mute:light-dark(#5d5f66,#a3a6ad);--line:light-dark(#e3e3e6,#2c3035);--panel:light-dark(#f6f5f3,#1a1d20);--red:#b5102a;--p1:#f2b134;--p2:#e8772e;--p3:#c8102e;--p4:#6d0a1f;--p0:#8f8f8f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;margin:0;line-height:1.1}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.app{display:grid;grid-template-columns:400px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100dvh}
+header{grid-column:1/-1;background:var(--red);color:#fff;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header h1{font-size:22px;font-weight:800;margin-right:auto}
+header select{background:#fff;color:#17171a;border:0;border-radius:10px;padding:8px 10px;font-size:16px;min-height:42px;max-width:100%}
+#count{font-size:13px;opacity:.9;width:100%}
+
+aside{border-inline-end:1px solid var(--line);display:flex;flex-direction:column;overflow-y:auto;background:var(--bg);-webkit-overflow-scrolling:touch}
+.tools{padding:12px 14px;display:grid;gap:10px;background:var(--panel);border-bottom:1px solid var(--line)}
+.row{display:flex;gap:8px;align-items:center}
+input[type=search]{flex:1;font-size:16px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 12px;min-height:44px;font-weight:600;white-space:nowrap}
+.btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+details.f summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;align-items:center;gap:8px;list-style:none}
+details.f summary::-webkit-details-marker{display:none}
+details.f summary::after{content:"▾";margin-left:auto;color:var(--mute)}
+details.f[open] summary::after{content:"▴"}
+.sumv{color:var(--mute);font-weight:400;font-size:13px}
+.lab{font-size:12.5px;color:var(--mute);margin:8px 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 11px;min-height:36px;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip small{opacity:.65;font-size:12px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.note{font-size:12px;color:var(--mute);margin:6px 0 0}
+.sortrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sortrow select{font-size:15px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:40px}
+.link{background:none;border:0;color:var(--red);font-weight:600;padding:6px 0;min-height:40px}
+
+.list{list-style:none;margin:0;padding:0}
+.list li{border-bottom:1px solid var(--line)}
+.list button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:start;background:none;border:0;padding:11px 14px}
+.list li.on button,.list button:hover{background:var(--panel)}
+.list .dot{width:12px;height:12px;margin-top:4px;grid-row:span 2}
+.nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt{font-weight:600;font-variant-numeric:tabular-nums}
+.sub{color:var(--mute);font-size:13px;grid-column:2/4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.more{padding:14px;text-align:center}
+.empty{padding:24px 14px;color:var(--mute)}
+
+main{position:relative}
+#map{position:absolute;inset:0;background:#e9e7e2}
+.layers{position:absolute;top:10px;right:10px;z-index:800;display:flex;flex-direction:column;gap:6px}
+.layers button{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px;font-weight:600;box-shadow:0 1px 4px #0003;min-height:38px}
+.leaflet-container{font:inherit}
+.leaflet-popup-content{margin:12px 14px;min-width:220px}
+.pp h3{font-size:17px;margin-bottom:4px}
+.pp p{margin:2px 0;font-size:13.5px}
+.pp .m{color:#666}
+.pp .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.pp .acts a{background:#b5102a;color:#fff!important;text-decoration:none;border-radius:8px;padding:8px 12px;font-weight:600}
+.pp .acts a.sec{background:#eee;color:#17171a!important}
+.pin{width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px #0006}
+.marker-cluster div{font:600 12px Inter,sans-serif}
+.marker-cluster-small,.marker-cluster-medium,.marker-cluster-large{background:#b5102a55}
+.marker-cluster-small div,.marker-cluster-medium div,.marker-cluster-large div{background:#b5102a;color:#fff}
+.me{width:16px;height:16px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 6px #1a73e833}
+
+.tab{display:none}
+@media(max-width:820px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+  main{grid-row:2}
+  aside{grid-row:2;border:0;z-index:900;display:none}
+  .app.showlist aside{display:flex}
+  .app.showlist main{visibility:hidden}
+  .tab{display:flex;grid-row:3;border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
+  .tab button{flex:1;background:none;border:0;padding:12px;font-weight:600;min-height:52px}
+  .tab button[aria-pressed=true]{color:var(--red);box-shadow:inset 0 3px 0 var(--red)}
+  header h1{font-size:19px}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+<header>
+  <h1>Mapas de restaurantes</h1>
+  <select id="lst" aria-label="Elegir mapa"><option value="">Cargando…</option></select>
+  <div id="count"></div>
+</header>
+
+<aside>
+  <div class="tools">
+    <div class="row">
+      <input id="q" type="search" placeholder="Buscar sitio, pueblo o tipo" aria-label="Buscar">
+      <button class="btn" id="near" type="button">Cerca de mí</button>
+    </div>
+    <details class="f" id="fd">
+      <summary>Filtros <span class="sumv" id="fsum"></span></summary>
+      <div class="lab">Valoración mínima</div><div class="chips" id="fr"></div>
+      <div class="lab">Precio por persona</div><div class="chips" id="fp"></div>
+      <p class="note">Estimado con lo que declaran gastar los autores de reseñas recientes en Google: orientativo.</p>
+      <div class="lab">Tipo de comida</div><div class="chips" id="ft"></div>
+    </details>
+    <div class="sortrow">
+      <button class="link" id="reset" type="button">Quitar filtros</button>
+      <select id="sort" aria-label="Ordenar">
+        <option value="r">Mejor valorados</option>
+        <option value="c">Más reseñas</option>
+        <option value="d">Más cerca</option>
+        <option value="pa">Más baratos</option>
+        <option value="pd">Más caros</option>
+        <option value="n">Nombre</option>
+      </select>
+    </div>
+  </div>
+  <ol class="list" id="list"></ol>
+</aside>
+
+<main>
+  <div id="map"></div>
+  <div class="layers"><button id="lyr" type="button">Satélite</button></div>
+</main>
+
+<nav class="tab"><button id="tm" type="button" aria-pressed="true">Mapa</button><button id="tl" type="button" aria-pressed="false">Lista</button></nav>
+</div>
+
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/leaflet.markercluster.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const P=[{k:1,l:'€',d:'hasta 15 €',c:'var(--p1)',h:'#f2b134'},{k:2,l:'€€',d:'15–30 €',c:'var(--p2)',h:'#e8772e'},{k:3,l:'€€€',d:'30–50 €',c:'var(--p3)',h:'#c8102e'},{k:4,l:'€€€€',d:'más de 50 €',c:'var(--p4)',h:'#6d0a1f'},{k:0,l:'Sin dato',d:'',c:'var(--p0)',h:'#8f8f8f'}];
+const tier=p=>p==null?0:p<15?1:p<30?2:p<50?3:4;
+const R=[{v:0,l:'Todas'},{v:4,l:'4,0+'},{v:4.3,l:'4,3+'},{v:4.5,l:'4,5+'},{v:4.7,l:'4,7+'}];
+const st={list:'',r:0,p:new Set(),t:new Set(),q:'',sort:'r',sel:null,me:null,shown:150};
+try{const s=JSON.parse(localStorage.getItem('mapas-f')||'null');if(s){st.list=s.list??'';st.r=s.r||0;st.p=new Set(s.p||[]);st.t=new Set(s.t||[]);st.sort=s.sort==='d'?'r':(s.sort||'r')}}catch(e){}
+const save=()=>{try{localStorage.setItem('mapas-f',JSON.stringify({list:st.list,r:st.r,p:[...st.p],t:[...st.t],sort:st.sort}))}catch(e){}};
+
+// Mapa
+const map=L.map('map',{zoomControl:false,maxZoom:19}).setView([40.2,-3.7],6);
+L.control.zoom({position:'bottomright'}).addTo(map);
+const attrO='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const base=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:attrO+' · © <a href="https://carto.com/attributions">CARTO</a>'}).addTo(map);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imágenes © Esri'});
+const satLabels=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19});
+$('lyr').onclick=()=>{const s=map.hasLayer(sat);if(s){map.removeLayer(sat);map.removeLayer(satLabels);base.addTo(map);$('lyr').textContent='Satélite'}else{map.removeLayer(base);sat.addTo(map);satLabels.addTo(map);$('lyr').textContent='Mapa'}};
+const cl=L.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:45,disableClusteringAtZoom:15,chunkedLoading:true}).addTo(map);
+const icons=P.reduce((o,p)=>(o[p.k]=L.divIcon({className:'',html:`<div class="pin" style="background:${p.h}"></div>`,iconSize:[14,14],iconAnchor:[7,7],popupAnchor:[0,-8]}),o),{});
+let meMarker=null;
+
+// Datos
+let LISTS=[],D=[];
+const fmtR=r=>r==null?'—':r.toFixed(1).replace('.',',');
+const km=(a,b,c,d)=>{const R=6371,x=(c-a)*Math.PI/180,y=(d-b)*Math.PI/180,s=Math.sin(x/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(s))};
+const fmtKm=k=>k<1?Math.round(k*1000)+' m':(k<10?k.toFixed(1).replace('.',','):Math.round(k))+' km';
+const gm=d=>d.cid?'https://maps.google.com/?cid='+d.cid:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(d.n+' '+(d.loc||''));
+const route=d=>'https://www.google.com/maps/dir/?api=1&destination='+d.lat+','+d.lng;
+const popup=d=>{const t=P.find(x=>x.k===d.tier);return `<div class="pp"><h3>${esc(d.n)}</h3>
+<p><b>★ ${fmtR(d.r)}</b> <span class="m">(${d.c?d.c.toLocaleString('es-ES'):'sin reseñas'})</span> · ${esc(d.t)}</p>
+<p class="m">${esc(d.cat||'')}${d.loc?' · '+esc(d.loc):''}</p>
+<p>${d.p!=null?'Unos '+d.p+' € por persona <span class="m">('+t.l+')</span>':'<span class="m">Sin dato de precio</span>'}</p>
+${d.note?'<p>Nota: <b>'+esc(d.note)+'</b></p>':''}
+${st.me?'<p class="m">A '+fmtKm(km(st.me[0],st.me[1],d.lat,d.lng))+' de ti</p>':''}
+<p class="m">Mapa: ${esc(LISTS[d.l].n)}</p>
+<div class="acts"><a href="${esc(gm(d))}" target="_blank" rel="noopener">Abrir en Google Maps</a><a class="sec" href="${esc(route(d))}" target="_blank" rel="noopener">Cómo llegar</a></div></div>`};
+
+function inList(d){return st.list===''||String(d.l)===st.list||(st.list==='es'&&LISTS[d.l].g==='España')}
+function pass(d){
+  if(!inList(d))return false;
+  if(st.r&&!(d.r>=st.r))return false;
+  if(st.p.size&&!st.p.has(d.tier))return false;
+  if(st.t.size&&!st.t.has(d.t))return false;
+  if(st.q&&!d.s.includes(st.q))return false;
+  return true;
+}
+function chips(){
+  const base=D.filter(inList);
+  $('fr').innerHTML=R.map(o=>`<button class="chip" type="button" data-r="${o.v}" aria-pressed="${st.r===o.v}">${o.l}</button>`).join('');
+  $('fp').innerHTML=P.map(o=>`<button class="chip" type="button" data-p="${o.k}" aria-pressed="${st.p.has(o.k)}"><span class="dot" style="background:${o.c}"></span>${o.l}${o.d?` <small>${o.d}</small>`:''}</button>`).join('');
+  const cnt={};base.forEach(d=>cnt[d.t]=(cnt[d.t]||0)+1);
+  const types=Object.entries(cnt).sort((a,b)=>a[0]==='Otros'?1:b[0]==='Otros'?-1:b[1]-a[1]);
+  $('ft').innerHTML=types.map(([t,n])=>`<button class="chip" type="button" data-t="${esc(t)}" aria-pressed="${st.t.has(t)}">${esc(t)} <small>${n}</small></button>`).join('');
+  const n=(st.r?1:0)+st.p.size+st.t.size;$('fsum').textContent=n?`· ${n} activos`:'';
+}
+let vis=[];
+function render(fit){
+  vis=D.filter(pass);
+  cl.clearLayers();cl.addLayers(vis.map(d=>d.m));
+  const tot=D.filter(inList).length;
+  $('count').textContent=`${vis.length} de ${tot} sitios`;
+  const sorters={r:(a,b)=>(b.r??0)-(a.r??0)||(b.c??0)-(a.c??0),c:(a,b)=>(b.c??0)-(a.c??0),pa:(a,b)=>(a.p??999)-(b.p??999),pd:(a,b)=>(b.p??-1)-(a.p??-1),n:(a,b)=>a.n.localeCompare(b.n,'es'),d:(a,b)=>a.dist-b.dist};
+  if(st.sort==='d'&&st.me)vis.forEach(d=>d.dist=km(st.me[0],st.me[1],d.lat,d.lng));
+  vis.sort(sorters[st.sort==='d'&&!st.me?'r':st.sort]);
+  st.shown=150;drawList();
+  $('sort').value=st.sort;
+  if(fit&&vis.length){const b=L.latLngBounds(vis.map(d=>[d.lat,d.lng]));map.fitBounds(b,{padding:[30,30],maxZoom:14})}
+  save();
+}
+function drawList(){
+  const rows=vis.slice(0,st.shown).map(d=>`<li data-i="${d.i}" class="${st.sel===d.i?'on':''}"><button type="button"><span class="dot" style="background:${P.find(x=>x.k===d.tier).c}"></span><span class="nm">${esc(d.n)}</span><span class="rt">★ ${fmtR(d.r)}</span><span class="sub">${esc(d.t)} · ${d.p!=null?'~'+d.p+' €':'sin precio'}${d.loc?' · '+esc(d.loc):''}${st.me?' · '+fmtKm(km(st.me[0],st.me[1],d.lat,d.lng)):''}</span></button></li>`).join('');
+  $('list').innerHTML=vis.length?rows+(vis.length>st.shown?`<li class="more"><button class="btn" type="button" id="moreb">Ver ${Math.min(150,vis.length-st.shown)} más</button></li>`:''):'<li class="empty">Ningún sitio cumple estos filtros.</li>';
+}
+function refresh(fit){chips();render(fit)}
+function selList(){
+  const g={};LISTS.forEach((l,i)=>{(g[l.g]=g[l.g]||[]).push([l,i])});
+  const tot=D.length,es=D.filter(d=>LISTS[d.l].g==='España').length;
+  $('lst').innerHTML=`<option value="">Todos los mapas (${tot})</option>`+
+    (g['Otros']||[]).map(([l,i])=>`<option value="${i}">${esc(l.n)} (${l.k})</option>`).join('')+
+    `<option value="es">España completa (${es})</option><optgroup label="España por provincias">`+(g['España']||[]).map(([l,i])=>`<option value="${i}">${esc(l.n)} (${l.k})</option>`).join('')+'</optgroup>';
+  $('lst').value=st.list;
+}
+
+// Eventos
+$('lst').onchange=e=>{st.list=e.target.value;st.t.clear();refresh(true)};
+document.querySelector('.tools').addEventListener('click',e=>{
+  const b=e.target.closest('.chip');if(!b)return;
+  if(b.dataset.r!=null)st.r=+b.dataset.r;
+  else if(b.dataset.p!=null){const k=+b.dataset.p;st.p.has(k)?st.p.delete(k):st.p.add(k)}
+  else if(b.dataset.t!=null){const t=b.dataset.t;st.t.has(t)?st.t.delete(t):st.t.add(t)}
+  refresh(false);
+});
+let qt;$('q').addEventListener('input',e=>{clearTimeout(qt);qt=setTimeout(()=>{st.q=norm(e.target.value.trim());render(false)},150)});
+$('sort').onchange=e=>{st.sort=e.target.value;if(st.sort==='d'&&!st.me)locate();else render(false)};
+$('reset').onclick=()=>{st.r=0;st.p.clear();st.t.clear();st.q='';$('q').value='';refresh(false)};
+$('list').addEventListener('click',e=>{
+  if(e.target.id==='moreb'){st.shown+=150;drawList();return}
+  const li=e.target.closest('li[data-i]');if(!li)return;const d=D[+li.dataset.i];
+  st.sel=d.i;showTab('map');
+  cl.zoomToShowLayer(d.m,()=>d.m.openPopup());
+  if(map.getZoom()<15)map.setView([d.lat,d.lng],16);
+});
+function locate(){
+  $('near').textContent='Buscando…';
+  map.locate({setView:false,enableHighAccuracy:true,timeout:15000});
+}
+$('near').onclick=locate;
+map.on('locationfound',e=>{
+  st.me=[e.latlng.lat,e.latlng.lng];$('near').textContent='Cerca de mí';$('near').classList.add('on');
+  if(meMarker)meMarker.setLatLng(e.latlng);else meMarker=L.marker(e.latlng,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[16,16],iconAnchor:[8,8]}),zIndexOffset:1000}).addTo(map);
+  st.sort='d';render(false);
+  const near=vis.slice(0,8);const b=L.latLngBounds([e.latlng,...near.map(d=>[d.lat,d.lng])]);map.fitBounds(b,{padding:[40,40],maxZoom:15});
+});
+map.on('locationerror',()=>{$('near').textContent='Cerca de mí';$('count').textContent='No se pudo obtener tu ubicación: revisa el permiso de localización del navegador.'});
+function showTab(t){$('app').classList.toggle('showlist',t==='list');$('tm').setAttribute('aria-pressed',t==='map');$('tl').setAttribute('aria-pressed',t==='list');if(t==='map')setTimeout(()=>map.invalidateSize(),50)}
+$('tm').onclick=()=>showTab('map');$('tl').onclick=()=>showTab('list');
+
+// Carga
+fetch('data.json').then(r=>r.json()).then(j=>{
+  LISTS=j.lists;
+  D=j.places.map((r,i)=>{const [l,n,lat,lng,ra,c,cat,t,p,cid,loc,note]=r;
+    const d={i,l,n,lat,lng,r:ra,c,cat,t,p,cid,loc,note,tier:tier(p)};
+    d.s=norm([n,loc,cat,t,note,LISTS[l].n].join(' '));
+    d.m=L.marker([lat,lng],{icon:icons[d.tier],title:n}).bindPopup(()=>popup(d),{maxWidth:300,autoPanPadding:[20,60]});
+    d.m.on('click',()=>{st.sel=i});
+    return d});
+  selList();refresh(true);
+}).catch(()=>{$('count').textContent='No se pudieron cargar los datos.'});
+}
+</script>
+</body>
+</html>
