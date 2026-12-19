@@ -67,7 +67,7 @@ details.f[open] summary::after{content:"▴"}
 .empty{padding:24px 14px;color:var(--mute)}
 
 main{position:relative}
-#map{position:absolute;inset:0;background:#e9e7e2}
+#map{position:absolute;inset:0;background:#f2efe9}
 .layers{position:absolute;top:10px;right:10px;z-index:800;display:flex;flex-direction:column;gap:6px}
 .layers button{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:13px;font-weight:600;box-shadow:0 1px 4px #0003;min-height:38px}
 .leaflet-container{font:inherit}
@@ -160,9 +160,9 @@ const save=()=>{try{localStorage.setItem('mapas-f',JSON.stringify({list:st.list,
 const map=L.map('map',{zoomControl:false,maxZoom:19}).setView([40.2,-3.7],6);
 L.control.zoom({position:'bottomright'}).addTo(map);
 const attrO='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
-const base=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:attrO+' · © <a href="https://carto.com/attributions">CARTO</a>'}).addTo(map);
+const base=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:attrO}).addTo(map);
 const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imágenes © Esri'});
-const satLabels=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19});
+const satLabels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19});
 $('lyr').onclick=()=>{const s=map.hasLayer(sat);if(s){map.removeLayer(sat);map.removeLayer(satLabels);base.addTo(map);$('lyr').textContent='Satélite'}else{map.removeLayer(base);sat.addTo(map);satLabels.addTo(map);$('lyr').textContent='Mapa'}};
 const cl=L.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:45,disableClusteringAtZoom:15,chunkedLoading:true}).addTo(map);
 const icons=P.reduce((o,p)=>(o[p.k]=L.divIcon({className:'',html:`<div class="pin" style="background:${p.h}"></div>`,iconSize:[14,14],iconAnchor:[7,7],popupAnchor:[0,-8]}),o),{});
